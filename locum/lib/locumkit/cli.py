@@ -65,6 +65,9 @@ def build(kit: Kit, client: Ollama, quiet: bool = False) -> None:
         print("Built `%s` from %s: context %d tokens, %d lessons, instructions %d characters."
               % (kit.cfg["model_name"], kit.cfg["base_model"], int(kit.cfg["num_ctx"]),
                  len(load_lessons(kit)), len(system)))
+        updated = launch.sync_workspaces(kit)
+        if updated:
+            print("Updated %d workspace folder(s) with the current rules." % len(updated))
         if not kit.profile.exists():
             print("Note: prompt/profile.local.md does not exist yet, so the assistant knows nothing about you.\n"
                   "      Copy prompt/profile.example.md to prompt/profile.local.md, edit it, and rebuild.")
@@ -341,6 +344,34 @@ def cmd_code(kit: Kit, args) -> int:
     return launch.run(kit, args.extra, show_only=args.show, full=args.full)
 
 
+def cmd_workspace(kit: Kit, args) -> int:
+    mode = launch.mode_of(kit, args.full)
+    made = launch.write_workspace(kit, Path(args.folder).expanduser(), mode)
+    folder = made["folder"]
+    name = kit.cfg.get("agent", {}).get("model") or kit.cfg["model_name"]
+    print("""%s is now a Locum workspace (%s mode).
+It holds the rules, the PubMed tools, the skills and the short tool list as settings files.
+
+TERMINAL: this folder is all you need.
+  cd "%s" && claude
+  A session started here talks to the local model `%s`. Sessions started in any other
+  folder are unaffected and use your normal Claude account.
+
+CLAUDE DESKTOP APP: this folder is NOT enough on its own.
+  The desktop app chooses the model server itself and ignores the address in this folder.
+  Opened here without further set-up, a desktop session runs on Anthropic's cloud, not locally.
+  To use the local model in the desktop app you must first switch the whole app to it
+  (Developer > Configure Third-Party Inference). README.md, "In the Claude desktop app",
+  has the steps and what you give up while it is switched.
+
+CHECK before you rely on any session being local: quit Ollama and send a message.
+It must fail. If you get an answer, that session is NOT running on this computer.
+
+The first time, Claude Code asks whether you trust the folder: say yes."""
+          % (folder, mode, folder, name))
+    return 0
+
+
 def cmd_pubmed_mcp(kit: Kit, args) -> int:
     from . import pubmed_mcp
     return pubmed_mcp.main(kit)
@@ -419,6 +450,13 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("status", help="lessons, cases and recent changes")
     s.set_defaults(fn=cmd_status)
+
+    s = sub.add_parser("workspace", help="make a folder that runs on the local model in the Claude "
+                                         "desktop app, an editor or the terminal")
+    s.add_argument("folder", nargs="?", default=launch.DEFAULT_WORKSPACE,
+                   help="default: %s" % launch.DEFAULT_WORKSPACE)
+    s.add_argument("--full", action="store_true", help="keep Claude Code's full tool list")
+    s.set_defaults(fn=cmd_workspace)
 
     s = sub.add_parser("pubmed-mcp")  # started by Claude Code, not by hand
     s.set_defaults(fn=cmd_pubmed_mcp)

@@ -4,7 +4,7 @@ A local assistant for a 48 GB Apple Silicon Mac, built on Ollama. It runs an ope
 
 A locum stands in when the regular doctor is away. This one stands in for a cloud model when you are offline or the work has to stay on your machine. It is competent and careful, and it is not the regular consultant: see [how it compares](docs/2026-12-06_model-comparison_v2.md).
 
-Version 0.2.0, 6 December 2026. Standard-library Python only; nothing to install besides Ollama.
+Version 0.2.1, 6 December 2026. Standard-library Python only; nothing to install besides Ollama.
 
 ## What you get
 
@@ -80,6 +80,32 @@ Other things to expect with Claude Code on a local model:
 - Lean mode drops Claude Code's own guidance on how to use its tools. The kit's short replacement covers the essentials. If the model handles tools clumsily, compare with `--full`.
 - If you would rather use fully open-source software end to end, [OpenCode](https://opencode.ai) is the alternative: `ollama launch opencode --model locum`, with `build/AGENTS.md` copied into the folder you work in. I have not tested that route.
 
+### In the Claude desktop app
+
+The desktop app cannot run one session on the local model while the rest of the app stays on your Claude account. It is all or nothing, through a developer setting, and I could not test it because the build environment has no desktop app. What follows is from Anthropic's documentation as it stood on 6 December 2026 ([desktop](https://code.claude.com/docs/en/desktop), [gateway set-up](https://claude.com/docs/third-party/claude-desktop/gateway), [Code sessions on a third-party provider](https://claude.com/docs/third-party/claude-desktop/code)).
+
+- When you are signed in with a Claude account, the app gives every local Code session Anthropic's server address itself. An address set by `./locum code`, in a settings file or in your shell is ignored. A folder of settings therefore cannot make a desktop session local.
+- The app has its own setting for sending its work to a different server, called third-party inference. With it switched on, Chat, Cowork and Code all use that server, and Anthropic's cloud environments and Remote Control are not offered.
+- The documentation describes this for company gateways. It does not mention Ollama or local models.
+
+That leaves two options.
+
+**Option 1, recommended: keep the desktop app as it is and use the terminal for Locum.** `./locum code` gives you the same Claude Code, in a Terminal window, on the local model. Your desktop app keeps working on your Claude account. This is the route tested here.
+
+**Option 2, experimental: switch the whole desktop app to the local model.**
+
+1. `./locum warm`, so the model is loaded.
+2. `./locum workspace`. This makes `~/Documents/Projects/locum-work`, a folder holding the rules, the PubMed tools, the skills and the short tool list as settings files. The desktop app cannot be given command-line options, so this folder is how those reach it.
+3. In the Claude desktop app: Help > Troubleshooting > Enable Developer Mode. Then Developer > Configure Third-Party Inference.
+4. Set the inference provider to Gateway. Gateway base URL: `http://localhost:11434`, with no `/v1` on the end. Credential: a static API key; Ollama ignores it, so enter a placeholder such as `ollama`. Models: `locum:latest`. The app hides model names that do not look like Claude's unless you list them.
+5. Start a local session in the Code tab and choose the `locum-work` folder.
+6. Check it is local: quit Ollama and send a message. It must fail. If you get an answer, the session is not running on your Mac.
+7. To go back to your Claude account, remove the third-party configuration in the same window and restart the app.
+
+What I do not know about option 2: whether Ollama accepts everything the desktop app sends, whether the app makes background requests for models Ollama does not have, and how the app behaves offline in this state. Treat the first attempt as an experiment on a day when you do not need the app for anything else.
+
+The workspace folder also works without the desktop app: `cd ~/Documents/Projects/locum-work && claude` in Terminal starts a local session with no further set-up. That was tested here with Claude Code 2.1.337. As a second line of defence, the folder's rules tell any cloud model that finds itself there to open with a warning that the session is not local.
+
 ## Look-ups in PubMed
 
 The model runs on your Mac. A look-up sends only the search words to PubMed, the US National Library of Medicine's index, through its public service. Three tools are offered to the model:
@@ -143,6 +169,7 @@ It is recursive in a specific sense: the model that proposes each change is runn
 |---|---|
 | `./locum chat` | Quick chat with PubMed look-ups. `--no-lookups` to stay offline |
 | `./locum code` | Claude Code on the local model, lean mode. `--full` for Claude Code's own instructions and tools; `--show` to print the settings |
+| `./locum workspace` | Make a folder whose settings files carry the whole set-up, for the desktop app (with the step above) or for plain `claude` in Terminal |
 | `./locum warm` | Load the model now and keep it in memory (`--keep 4h` to change how long) |
 | `./locum bench` | Measure loading, reading and writing speed, and the Claude Code start-up time, on this Mac. `--model <tag>` measures another downloaded model for comparison |
 | `./locum pubmed search` (or `fetch`, `check`) | Look something up yourself |
@@ -180,9 +207,10 @@ Settings live in `locum.json` (created on first use; defaults are in `lib/locumk
 
 Tested in the environment where this was built (Linux, Python 3.13 and 3.9, 6 December 2026):
 
-- 67 automated tests pass (`python3 -m unittest discover -s tests`). They cover every check, the gate, accept, reject, decline, rollback, pruning, friction-to-test, look-ups, the MCP server, the benchmark sums and each command.
+- 70 automated tests pass (`python3 -m unittest discover -s tests`). They cover every check, the gate, accept, reject, decline, rollback, pruning, friction-to-test, look-ups, the MCP server, the benchmark sums and each command.
 - Each of the 39 eval cases is proved to accept a good example answer and reject a bad one.
 - **Claude Code itself, version 2.1.337**, was started with exactly the settings `./locum code` uses, against a server that records requests and gives a fixed one-word reply. In lean and full mode, scripted and interactive, it started, sent one request, connected to the PubMed tool server and showed the reply. It also started and replied with the network completely cut off. The sizes in the table above come from these runs.
+- **A workspace folder** made by `./locum workspace` was opened with Claude Code 2.1.337 in the terminal, scripted and interactive, with no options and a clean environment. The requests went to the local server with the rules, the short tool list and the PubMed tools.
 - **PubMed look-ups** were run against the live service: search, fetch, and citation checks that correctly confirmed a real PMID and DOI pair and correctly rejected a non-existent PMID, a wrong DOI and a wrong title.
 - **Model tags and sizes** were read from Ollama's registry on 6 December 2026.
 
@@ -191,6 +219,7 @@ Not tested, because the build environment has no Mac and cannot run Ollama:
 - **Nothing has been run against a real model.** The stand-in servers prove the kit's logic and what Claude Code sends. They say nothing about how Qwen 3.8 will score on the tests, how well it uses tools, how good its proposals will be, or how fast it runs. `./locum bench` and `./locum eval` tell you on first use.
 - Whether Ollama accepts every field Claude Code 2.1.337 sends. `./locum bench` replays a real Claude Code request to Ollama and reports any refusal.
 - Whether Ollama reuses its cache between Claude Code turns. There are public reports of cases where it does not. `./locum bench` reports a repeat time so you can see.
+- **The Claude desktop app.** Nothing about it was run. The section above is from Anthropic's documentation.
 - `install.sh` was syntax-checked but not run on macOS.
 - The Claude Code runs above were on Linux. Sizes on macOS may differ a little.
 

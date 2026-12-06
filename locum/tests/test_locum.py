@@ -576,6 +576,54 @@ class Interactive(KitCase):
         self.assertEqual(servers["pubmed"]["args"][-1], "pubmed-mcp")
         self.assertIn("Working as an agent", (self.tmp / "build" / "agent.md").read_text())
 
+    def test_workspace_folder_carries_the_whole_set_up_as_files(self):
+        folder = self.tmp / "work"
+        code, out = self.run_cli("workspace", str(folder))
+        self.assertEqual(code, 0, out)
+        self.assertIn("CLAUDE DESKTOP APP: this folder is NOT enough on its own", out)
+        self.assertIn("quit Ollama and send a message", out)
+        settings = json.loads((folder / ".claude" / "settings.local.json").read_text())
+        self.assertEqual(settings["env"]["ANTHROPIC_BASE_URL"], self.mock.host)
+        self.assertEqual(settings["env"]["ANTHROPIC_AUTH_TOKEN"], "ollama")
+        self.assertNotIn("CLAUDE_CONFIG_DIR", settings["env"], "a folder cannot choose the profile")
+        self.assertEqual(settings["model"], "locum")
+        self.assertIn("WebSearch", settings["permissions"]["deny"])
+        self.assertNotIn("Read", settings["permissions"]["deny"])
+        self.assertEqual(settings["permissions"]["defaultMode"], "default")
+        self.assertEqual(json.loads((folder / ".mcp.json").read_text())["mcpServers"]["pubmed"]["args"][-1],
+                         "pubmed-mcp")
+        rules = (folder / "CLAUDE.md").read_text()
+        self.assertIn("Core rules", rules)
+        self.assertIn("this session is NOT running on the local model", rules)
+
+    def test_workspace_keeps_your_additions_and_follows_later_changes(self):
+        folder = self.tmp / "work"
+        self.run_cli("workspace", str(folder))
+        path = folder / ".claude" / "settings.local.json"
+        settings = json.loads(path.read_text())
+        settings["permissions"]["deny"].append("Bash(rm *)")
+        settings["env"]["MY_OWN"] = "1"
+        path.write_text(json.dumps(settings))
+        self.run_cli("workspace", str(folder), "--full")
+        settings = json.loads(path.read_text())
+        self.assertEqual(settings["permissions"]["deny"], ["Bash(rm *)"], "full mode lifts only the kit's own denials")
+        self.assertEqual(settings["env"]["MY_OWN"], "1")
+        self.assertNotIn("CLAUDE_CODE_DISABLE_CRON", settings["env"])
+        save_lessons(self.kit, [{"id": "L001", "text": "Always give units."}])
+        code, out = self.run_cli("build")
+        self.assertIn("Updated 1 workspace folder(s)", out)
+        self.assertIn("Always give units.", (folder / "CLAUDE.md").read_text())
+        self.assertEqual(json.loads(path.read_text())["permissions"]["deny"], ["Bash(rm *)"], "stays in full mode")
+
+    def test_workspace_will_not_overwrite_a_folder_with_its_own_rules(self):
+        folder = self.tmp / "mine"
+        folder.mkdir()
+        (folder / "CLAUDE.md").write_text("My own project notes.\n")
+        code, out = self.run_cli("workspace", str(folder))
+        self.assertEqual(code, 1)
+        self.assertIn("already has its own CLAUDE.md", out)
+        self.assertEqual((folder / "CLAUDE.md").read_text(), "My own project notes.\n")
+
     def test_chat_looks_things_up_and_feeds_the_result_back(self):
         lines = iter(["Find me the reference for the example trial", "/exit"])
         with mock.patch("builtins.input", side_effect=lambda _prompt="": next(lines)), \
