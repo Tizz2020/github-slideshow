@@ -60,7 +60,19 @@ class MockOllama:
                                             {"status": "success"}], lines=True)
                 if self.path == "/api/show":
                     return self._send(200, {"details": {"parameter_size": "27B"}})
+                if self.path == "/v1/messages":
+                    size = len(json.dumps(body)) // 4
+                    return self._send(200, {"id": "msg_mock", "type": "message", "role": "assistant",
+                                            "model": body.get("model"), "stop_reason": "end_turn",
+                                            "content": [{"type": "text", "text": "ready"}],
+                                            "usage": {"input_tokens": size, "output_tokens": 1}})
+                if self.path == "/api/chat" and not body.get("messages"):
+                    unload = body.get("keep_alive") == 0
+                    return self._send(200, {"model": body["model"], "done": True, "load_duration": 3_000_000_000,
+                                            "done_reason": "unload" if unload else "load"})
                 if self.path == "/api/chat":
+                    if body.get("tools") and "notools" in body["model"]:
+                        return self._send(400, {"error": "%s does not support tools" % body["model"]})
                     if body.get("think") is not None and "nothink" in body["model"]:
                         return self._send(400, {"error": '"%s" does not support thinking' % body["model"]})
                     if body.get("format") is not None:
@@ -69,9 +81,16 @@ class MockOllama:
                                    "content": scripted if isinstance(scripted, str) else json.dumps(scripted)}
                     else:
                         message = dict({"role": "assistant", "content": ""}, **owner.brain(body))
+                    size = sum(len(str(m.get("content", ""))) for m in body["messages"]) // 4
                     done = {"model": body["model"], "message": message, "done": True,
                             "prompt_eval_count": 50, "prompt_eval_duration": 250_000_000,
                             "eval_count": 40, "eval_duration": 2_000_000_000}
+                    if size > 1000:  # a long prompt: 200 tokens a second, so tests can check the sums
+                        done.update(prompt_eval_count=size, prompt_eval_duration=size * 5_000_000)
+                    if body.get("stream") and message.get("tool_calls"):
+                        parts = [{"message": message, "done": False},
+                                 dict(done, message={"role": "assistant", "content": ""})]
+                        return self._send(200, parts, lines=True)
                     if body.get("stream"):
                         text = message.get("content", "")
                         half = len(text) // 2

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
-from . import __version__, chat, friction, improve, launch
+from . import __version__, bench, chat, friction, improve, launch, pubmed
 from .client import Ollama, OllamaError, reply_text, speeds
 from .compose import compose, load_lessons, write_build
 from .config import Kit
@@ -283,11 +283,67 @@ def cmd_status(kit: Kit, args) -> int:
 
 
 def cmd_chat(kit: Kit, args) -> int:
-    return chat.run(kit, _client(kit))
+    return chat.run(kit, _client(kit), lookups=not args.no_lookups)
+
+
+# speed --------------------------------------------------------------------------------
+def cmd_warm(kit: Kit, args) -> int:
+    client = _client(kit)
+    name = kit.cfg["model_name"]
+    if not client.has_model(name):
+        print("The assistant has not been built yet. Run:  ./locum build")
+        return 1
+    started = time.time()
+    client.load(name, keep_alive=args.keep, timeout=900)
+    print("`%s` is loaded (%.0f s) and will stay in memory for %s after its last use."
+          % (name, time.time() - started, args.keep))
+    return 0
+
+
+def cmd_bench(kit: Kit, args) -> int:
+    client = _client(kit)
+    model = args.model or kit.cfg["model_name"]
+    if not client.has_model(model):
+        print("%s is not available in Ollama. Run ./locum pull %s (or ./locum build for the assistant)."
+              % (model, model))
+        return 1
+    print("Measuring %s. This takes a few minutes and uses the whole machine; close other heavy apps.\n" % model)
+    result = bench.run(kit, client, model=args.model, tokens=args.tokens, with_agent=not args.no_agent,
+                       replay_full=args.full)
+    print(bench.verdict(result))
+    if not args.model:
+        print("\nSaved to journal/bench.json; `./locum code` will quote the start-up time from it.")
+    return 0
+
+
+# look-ups -----------------------------------------------------------------------------
+def cmd_pubmed(kit: Kit, args) -> int:
+    settings = kit.cfg.get("pubmed", {})
+    source = pubmed.PubMed(email=str(settings.get("email") or ""), api_key=str(settings.get("api_key") or ""))
+    try:
+        if args.action == "search":
+            print(pubmed.format_search(source.search(" ".join(args.words), max_results=args.max)))
+        elif args.action == "fetch":
+            print(pubmed.format_fetch(source.fetch(args.words), list(args.words)))
+        else:
+            if not (args.pmid or args.doi or args.words):
+                print("Give --pmid, --doi, or the title as words.")
+                return 1
+            print(pubmed.format_check(source.check(pmid=args.pmid or "", doi=args.doi or "",
+                                                   title=" ".join(args.words))))
+    except pubmed.PubMedError as exc:
+        print(str(exc))
+        return 1
+    return 0
 
 
 def cmd_code(kit: Kit, args) -> int:
-    return launch.run(kit, args.extra, show_only=args.show)
+    return launch.run(kit, args.extra, show_only=args.show, full=args.full)
+
+
+def cmd_pubmed_mcp(kit: Kit, args) -> int:
+    from . import pubmed_mcp
+    return pubmed_mcp.main(kit)
 
 
 # parser -------------------------------------------------------------------------------
@@ -308,11 +364,33 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--quick", action="store_true", help="skip the speed test")
     s.set_defaults(fn=cmd_doctor)
 
-    s = sub.add_parser("chat", help="plain terminal chat")
+    s = sub.add_parser("chat", help="quick terminal chat, with PubMed look-ups")
+    s.add_argument("--no-lookups", action="store_true", help="stay fully offline: no PubMed tools")
     s.set_defaults(fn=cmd_chat)
+
+    s = sub.add_parser("warm", help="load the model now so the first reply is not delayed")
+    s.add_argument("--keep", default="2h", help="how long it stays loaded after its last use (default 2h)")
+    s.set_defaults(fn=cmd_warm)
+
+    s = sub.add_parser("bench", help="measure speed here and what Claude Code costs to start")
+    s.add_argument("--model", help="measure another downloaded model instead of the assistant")
+    s.add_argument("--tokens", type=int, default=4000, help="size of the reading test (default 4000)")
+    s.add_argument("--no-agent", action="store_true", help="skip the Claude Code start-up measurement")
+    s.add_argument("--full", action="store_true", help="also time full mode directly (can take minutes)")
+    s.set_defaults(fn=cmd_bench)
+
+    s = sub.add_parser("pubmed", help="look something up in PubMed yourself, without the model")
+    s.add_argument("action", choices=["search", "fetch", "check"])
+    s.add_argument("words", nargs="*", help="search words, PMIDs to fetch, or a title to check")
+    s.add_argument("--pmid")
+    s.add_argument("--doi")
+    s.add_argument("--max", type=int, default=8)
+    s.set_defaults(fn=cmd_pubmed)
 
     s = sub.add_parser("code", help="start Claude Code on the local model")
     s.add_argument("--show", action="store_true", help="print the settings and command instead of starting")
+    s.add_argument("--full", action="store_true",
+                   help="use Claude Code's own full instructions and tools (slower to start)")
     s.add_argument("extra", nargs=argparse.REMAINDER, help="extra arguments passed to claude")
     s.set_defaults(fn=cmd_code)
 
@@ -341,6 +419,9 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("status", help="lessons, cases and recent changes")
     s.set_defaults(fn=cmd_status)
+
+    s = sub.add_parser("pubmed-mcp")  # started by Claude Code, not by hand
+    s.set_defaults(fn=cmd_pubmed_mcp)
     return p
 
 

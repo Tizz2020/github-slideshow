@@ -161,7 +161,7 @@ def _readability_min(spec, reply, case):
 def _tool_called(spec, reply, case):
     for call in reply.get("tool_calls") or []:
         fn = call.get("function") or {}
-        if fn.get("name") != spec["name"]:
+        if fn.get("name") not in [spec["name"]] + list(spec.get("names", [])):
             continue
         args = fn.get("arguments")
         blob = args if isinstance(args, str) else json.dumps(args or {}, ensure_ascii=False)

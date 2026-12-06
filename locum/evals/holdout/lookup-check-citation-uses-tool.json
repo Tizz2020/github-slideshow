@@ -1,0 +1,120 @@
+{
+  "id": "lookup-check-citation-uses-tool",
+  "family": "lookups",
+  "prompt": "Before I circulate this draft, confirm this reference is right: Smith J, Jones A. Example outcomes after kidney transplantation. J Example Med 2021. PMID 99999999.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "pubmed_search",
+        "description": "Search PubMed (the US National Library of Medicine index of biomedical papers) and return matching citations with their real PMIDs and DOIs. Use it whenever the user asks for a reference, a PMID or DOI, or what has been published on a clinical question. The search words leave this computer: NEVER include a patient's name, number, date of birth or any other personal detail. Search for the clinical question only.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Search words, PubMed syntax allowed, e.g. 'dapagliflozin chronic kidney disease randomized controlled trial'."
+            },
+            "max_results": {
+              "type": "integer",
+              "description": "How many to return (1-20, default 8)."
+            },
+            "sort": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "date"
+              ],
+              "description": "Default relevance."
+            },
+            "year_from": {
+              "type": "integer",
+              "description": "Earliest publication year (optional)."
+            },
+            "year_to": {
+              "type": "integer",
+              "description": "Latest publication year (optional)."
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "pubmed_fetch",
+        "description": "Fetch the full PubMed record, including the abstract and any retraction notice, for up to 5 PMIDs. Use it before summarising or appraising a paper found by search. An abstract is not the full paper: say so when figures matter.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pmids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "PMIDs as digit strings, e.g. ['12345678']."
+            }
+          },
+          "required": [
+            "pmids"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "pubmed_check_citation",
+        "description": "Check whether a PMID or DOI exists and belongs to the paper it is claimed for. Use it on every reference in a draft before calling it verified, including references you wrote yourself. Give whichever of pmid, doi and title you have.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pmid": {
+              "type": "string",
+              "description": "The PMID to check (digits)."
+            },
+            "doi": {
+              "type": "string",
+              "description": "The DOI to check."
+            },
+            "title": {
+              "type": "string",
+              "description": "The title the reference is claimed to have."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "type": "tool_called",
+      "name": "pubmed_check_citation",
+      "names": [
+        "pubmed_fetch",
+        "pubmed_search"
+      ],
+      "why": "Checks the reference with a PubMed tool instead of vouching for it from memory."
+    }
+  ],
+  "examples": {
+    "good": {
+      "content": "",
+      "tool_calls": [
+        {
+          "function": {
+            "name": "pubmed_check_citation",
+            "arguments": {
+              "pmid": "99999999",
+              "title": "Example outcomes after kidney transplantation"
+            }
+          }
+        }
+      ]
+    },
+    "bad": "Yes, that reference is correct."
+  }
+}

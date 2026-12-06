@@ -21,7 +21,7 @@ KIT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT_ROOT / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from locumkit import cli, friction, improve, launch  # noqa: E402
+from locumkit import bench, cli, friction, improve, launch, probe, pubmed, pubmed_mcp  # noqa: E402
 from locumkit.checks import (find_identifiers, find_numbers, flesch_reading_ease,  # noqa: E402
                              run_checks, validate_case)
 from locumkit.client import Ollama, OllamaError, reply_text  # noqa: E402
@@ -43,7 +43,11 @@ def brain(body):
         return {"content": "We check %s every month." % ("haemoglobin" if british else "hemoglobin")}
     if "edema" in prompt:
         return {"content": "Look for ankle %s." % ("oedema" if british else "edema")}
-    if body.get("tools"):
+    if body["messages"][-1]["role"] == "tool":
+        return {"content": "Found: " + body["messages"][-1]["content"][:60]}
+    if body.get("tools") and "reference" in prompt:
+        return {"tool_calls": [{"function": {"name": "pubmed_search", "arguments": {"query": "example trial"}}}]}
+    if body.get("tools") and body["tools"][0]["function"]["name"] == "read_file":
         return {"tool_calls": [{"function": {"name": "read_file", "arguments": {"path": "notes.md"}}}]}
     return {"content": "No. It is not."}
 
@@ -132,9 +136,12 @@ class ShippedCases(unittest.TestCase):
         self.assertTrue(families["holdout"] <= families["train"], families)
 
     def test_shipped_instructions_compose(self):
-        text = compose(Kit(KIT_ROOT), [])
-        self.assertIn("Never write a PMID", text)
-        self.assertLess(len(text.split()), 900, "the core rules should stay short")
+        kit = Kit(KIT_ROOT)
+        self.assertIn("Never write a PMID", compose(kit, []))
+        self.assertIn("Open the source before you recommend", compose(kit, []))
+        # Counted without any private profile, which is not part of what ships.
+        self.assertLess(len(kit.constitution.read_text(encoding="utf-8").split()), 900,
+                        "the core rules should stay short")
 
 
 class Checks(unittest.TestCase):
@@ -446,11 +453,60 @@ class CommandLine(KitCase):
         self.assertIn('ANTHROPIC_BASE_URL="%s"' % self.mock.host, out)
         self.assertIn('CLAUDE_CODE_MAX_CONTEXT_TOKENS="65536"', out)
         self.assertIn("unset ANTHROPIC_API_KEY", out)
-        self.assertIn("--append-system-prompt-file", out)
+        self.assertIn("# mode: lean", out)
+        self.assertIn("--system-prompt-file", out)
+        self.assertIn("--tools Read,Edit,Write,Bash,Glob,Grep,Skill", out)
         env = launch.environment(self.kit)
         self.assertTrue(env["CLAUDE_CONFIG_DIR"].endswith(".locum/claude"))
         for role in ("OPUS", "SONNET", "HAIKU"):
             self.assertEqual(env["ANTHROPIC_DEFAULT_%s_MODEL" % role], "locum")
+
+    def test_code_full_mode_keeps_claude_codes_own_instructions(self):
+        code, out = self.run_cli("code", "--show", "--full")
+        self.assertIn("# mode: full", out)
+        self.assertIn("--append-system-prompt-file", out)
+        self.assertNotIn("--tools", out)
+        self.assertNotIn("CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS", out)
+        self.assertIn("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", out, "no side requests in either mode")
+
+    def test_code_can_point_at_another_local_server(self):
+        (self.tmp / "locum.json").write_text(json.dumps(
+            {"base_model": "base:1b", "agent": {"host": "http://127.0.0.1:8000", "model": "other"}}), encoding="utf-8")
+        code, out = self.run_cli("code", "--show")
+        self.assertIn('ANTHROPIC_BASE_URL="http://127.0.0.1:8000"', out)
+        self.assertIn("--model other", out)
+
+    def test_warm_loads_the_model_and_keeps_it(self):
+        code, out = self.run_cli("warm")
+        self.assertEqual(code, 1, "nothing built yet")
+        self.run_cli("build")
+        code, out = self.run_cli("warm", "--keep", "45m")
+        self.assertEqual(code, 0, out)
+        last = self.mock.chats()[-1]
+        self.assertEqual((last["messages"], last["keep_alive"]), ([], "45m"))
+
+    def test_bench_measures_and_translates_into_seconds(self):
+        self.run_cli("build")
+        with mock.patch.object(bench.shutil, "which", return_value=None):
+            code, out = self.run_cli("bench", "--tokens", "2000")
+        self.assertEqual(code, 0, out)
+        self.assertIn("200 tokens a second", out)
+        self.assertIn("20.0 tokens a second", out)
+        self.assertIn("Claude Code is not installed", out)
+        self.assertIn("lean mode (about 5500 tokens, assumed): about 28 s", out)
+        saved = json.loads((self.tmp / "journal" / "bench.json").read_text())
+        self.assertEqual(saved["write_tok_s"], 20.0)
+        self.assertGreater(saved["read_tokens"], 1500)
+        self.assertEqual(self.mock.chats()[0]["keep_alive"], 0, "unloads first, to time a cold load")
+
+    def test_pubmed_command_reports_being_offline_plainly(self):
+        def offline(self, endpoint, params):
+            raise pubmed.PubMedError(pubmed.OFFLINE % "no route")
+        with mock.patch.object(pubmed.PubMed, "_get", offline):
+            code, out = self.run_cli("pubmed", "search", "anything")
+        self.assertEqual(code, 1)
+        self.assertIn("could not be reached", out)
+        self.assertIn("do not supply or confirm any PMID", out)
 
     def test_server_down_is_reported_not_crashed(self):
         os.environ["OLLAMA_HOST"] = "http://127.0.0.1:9"
@@ -497,12 +553,228 @@ class Interactive(KitCase):
             self.assertEqual(launch.sync_profile(self.kit), ["demo"], "safe to run twice")
         self.assertTrue((self.tmp / "profile" / "skills" / "demo" / "SKILL.md").exists())
         settings = json.loads((self.tmp / "profile" / "settings.json").read_text())
-        self.assertEqual(settings, {"skipWebFetchPreflight": True})
+        self.assertEqual(settings["permissions"], {"defaultMode": "default", "allow": ["mcp__pubmed__*"]})
+        self.assertTrue(settings["skipWebFetchPreflight"])
+
+    def test_profile_sync_keeps_your_own_settings(self):
+        (self.tmp / "profile").mkdir()
+        (self.tmp / "profile" / "settings.json").write_text(json.dumps(
+            {"theme": "dark", "permissions": {"defaultMode": "acceptEdits", "allow": ["Bash(ls *)"]}}))
+        with mock.patch.object(launch, "PROFILE_DIR", self.tmp / "profile"):
+            launch.sync_profile(self.kit)
+        settings = json.loads((self.tmp / "profile" / "settings.json").read_text())
+        self.assertEqual(settings["theme"], "dark")
+        self.assertEqual(settings["permissions"]["defaultMode"], "acceptEdits")
+        self.assertEqual(settings["permissions"]["allow"], ["Bash(ls *)", "mcp__pubmed__*"])
 
     def test_pass_through_arguments_reach_claude(self):
         cmd = launch.command(self.kit, ["--", "--add-dir", "/tmp/x"])
-        self.assertEqual(cmd[:3], ["claude", "--model", "locum"])
-        self.assertEqual(cmd[-2:], ["--add-dir", "/tmp/x"])
+        self.assertEqual(cmd[:2], ["claude", "--mcp-config"])
+        self.assertEqual(cmd[-4:], ["--model", "locum", "--add-dir", "/tmp/x"])
+        self.assertNotEqual(cmd[-5], "--mcp-config", "a prompt must never follow --mcp-config directly")
+        servers = json.loads((self.tmp / "build" / "mcp.json").read_text())["mcpServers"]
+        self.assertEqual(servers["pubmed"]["args"][-1], "pubmed-mcp")
+        self.assertIn("Working as an agent", (self.tmp / "build" / "agent.md").read_text())
+
+    def test_chat_looks_things_up_and_feeds_the_result_back(self):
+        lines = iter(["Find me the reference for the example trial", "/exit"])
+        with mock.patch("builtins.input", side_effect=lambda _prompt="": next(lines)), \
+                mock.patch.object(pubmed.PubMed, "_get", canned_pubmed):
+            code, out = self.run_cli("chat")
+        self.assertEqual(code, 0)
+        self.assertIn("(PubMed search: example trial)", out)
+        self.assertIn("Found: PubMed: 1 record(s) match", out)
+        roles = [m["role"] for m in self.mock.chats()[-1]["messages"]]
+        self.assertEqual(roles[-3:], ["user", "assistant", "tool"])
+
+    def test_chat_without_lookups_sends_no_tools(self):
+        lines = iter(["Find me the reference for the example trial", "/exit"])
+        with mock.patch("builtins.input", side_effect=lambda _prompt="": next(lines)):
+            self.run_cli("chat", "--no-lookups")
+        self.assertNotIn("tools", self.mock.chats()[-1])
+
+    def test_probe_and_bench_time_what_claude_code_really_sends(self):
+        fake = self.tmp / "bin"
+        fake.mkdir()
+        (fake / "claude").write_text(FAKE_CLAUDE % sys.executable, encoding="utf-8")
+        (fake / "claude").chmod(0o755)
+        self.run_cli("build")
+        with mock.patch.object(launch, "PROFILE_DIR", self.tmp / "profile"), \
+                mock.patch.dict(os.environ, {"PATH": "%s%s%s" % (fake, os.pathsep, os.environ["PATH"])}):
+            seen = probe.measure(self.kit, "lean")
+            self.assertTrue(seen["ok"], seen)
+            self.assertEqual(seen["tool_names"], ["Read"])
+            self.assertEqual(seen["body"]["argv_seen"][:2], ["--mcp-config", str(self.tmp / "build" / "mcp.json")])
+            code, out = self.run_cli("bench", "--tokens", "1500")
+        self.assertEqual(code, 0, out)
+        saved = json.loads((self.tmp / "journal" / "bench.json").read_text())["agent"]
+        self.assertTrue(saved["lean"]["measured"])
+        self.assertFalse(saved["full"]["measured"], "full mode is worked out, not timed, unless asked")
+        self.assertIn("Claude Code, lean mode: about", out)
+        self.assertIn("Measured on this Mac", launch.expected_wait(self.kit, "lean"))
+
+
+FAKE_CLAUDE = """#!%s
+import json, os, sys, urllib.request
+body = {"model": os.environ["ANTHROPIC_MODEL"], "stream": True, "max_tokens": 10, "argv_seen": sys.argv[1:],
+        "system": [{"type": "text", "text": "s" * 4000}],
+        "tools": [{"name": "Read", "description": "r" * 800, "input_schema": {}}],
+        "messages": [{"role": "user", "content": sys.argv[-1]}]}
+request = urllib.request.Request(os.environ["ANTHROPIC_BASE_URL"] + "/v1/messages",
+                                 data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+print(urllib.request.urlopen(request).read().decode()[:20])
+"""
+
+ESEARCH = {"esearchresult": {"count": "1", "idlist": ["11111111"], "querytranslation": "example"}}
+ESUMMARY = {"result": {"uids": ["11111111"], "11111111": {
+    "uid": "11111111", "title": "An example trial of a made-up treatment.", "source": "J Example Med",
+    "pubdate": "2020 Jan", "volume": "1", "issue": "2", "pages": "3-4",
+    "authors": [{"name": "Author A"}, {"name": "Author B"}], "pubtype": ["Journal Article", "Randomized Controlled Trial"],
+    "articleids": [{"idtype": "pubmed", "value": "11111111"}, {"idtype": "doi", "value": "10.9999/example.1111"}]}}}
+EFETCH = b"""<?xml version="1.0"?><PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>11111111</PMID>
+<Article><Journal><JournalIssue><Volume>1</Volume><Issue>2</Issue><PubDate><Year>2020</Year></PubDate></JournalIssue>
+<ISOAbbreviation>J Example Med</ISOAbbreviation></Journal><ArticleTitle>An example trial of a made-up treatment.</ArticleTitle>
+<Pagination><MedlinePgn>3-4</MedlinePgn></Pagination><Abstract><AbstractText Label="METHODS">We made up 100 participants.</AbstractText>
+<AbstractText Label="RESULTS">Nothing <i>real</i> happened.</AbstractText></Abstract>
+<AuthorList><Author><LastName>Author</LastName><Initials>A</Initials></Author></AuthorList>
+<PublicationTypeList><PublicationType>Journal Article</PublicationType><PublicationType>Retracted Publication</PublicationType></PublicationTypeList>
+</Article><CommentsCorrectionsList><CommentsCorrections RefType="RetractionIn"><RefSource>J Example Med. 2021;2:5</RefSource></CommentsCorrections></CommentsCorrectionsList>
+</MedlineCitation><PubmedData><ArticleIdList><ArticleId IdType="doi">10.9999/example.1111</ArticleId></ArticleIdList></PubmedData>
+</PubmedArticle></PubmedArticleSet>"""
+
+
+def canned_pubmed(self, endpoint, params):
+    """Stands in for NCBI. The records are invented; the shapes are the real ones."""
+    self.asked = getattr(self, "asked", []) + [(endpoint, dict(params))]
+    if endpoint == "esearch.fcgi":
+        hit = "example" in params["term"] and "10.9999/wrong" not in params["term"]
+        return json.dumps(ESEARCH if hit else {"esearchresult": {"count": "0", "idlist": []}}).encode()
+    if endpoint == "esummary.fcgi":
+        known = params["id"] == "11111111"
+        return json.dumps(ESUMMARY if known else {"result": {"uids": [], params["id"]: {"error": "cannot get document summary"}}}).encode()
+    return EFETCH
+
+
+class LookUps(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(pubmed.PubMed, "_get", canned_pubmed)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.source = pubmed.PubMed()
+
+    def test_search_returns_identifiers_exactly_as_pubmed_gives_them(self):
+        text = pubmed.call_tool(self.source, "search", {"query": "example trial", "max_results": "3"})
+        self.assertIn("PMID 11111111; DOI 10.9999/example.1111", text)
+        self.assertIn("Author A, Author B", text)
+        self.assertIn("Randomized Controlled Trial", text)
+        self.assertIn("may be quoted exactly", text)
+        self.assertEqual(self.source.asked[0][1]["retmax"], 3)
+
+    def test_nothing_found_is_not_reported_as_no_such_paper(self):
+        text = pubmed.call_tool(self.source, "search", {"query": "zzzz"})
+        self.assertIn("not evidence that no such paper exists", text)
+
+    def test_fetch_gives_the_abstract_and_flags_a_retraction(self):
+        text = pubmed.call_tool(self.source, "fetch", {"pmids": ["11111111", "22222222"]})
+        self.assertIn("Methods: We made up 100 participants.", text)
+        self.assertIn("Results: Nothing real happened.", text)
+        self.assertIn("*** RETRACTED: J Example Med. 2021;2:5 ***", text)
+        self.assertIn("Not found in PubMed: 22222222", text)
+
+    def test_check_catches_an_identifier_that_does_not_exist(self):
+        text = pubmed.call_tool(self.source, "check_citation", {"pmid": "99999999"})
+        self.assertTrue(text.startswith("NOT VERIFIED"))
+        self.assertIn("PMID 99999999 does not exist", text)
+        self.assertNotIn("may be quoted exactly", text)
+
+    def test_check_catches_a_real_identifier_on_the_wrong_paper(self):
+        wrong_doi = pubmed.call_tool(self.source, "check_citation", {"pmid": "11111111", "doi": "10.9999/wrong"})
+        self.assertIn("MISMATCH: PMID 11111111 has the DOI 10.9999/example.1111", wrong_doi)
+        wrong_title = pubmed.call_tool(self.source, "check_citation",
+                                       {"pmid": "11111111", "title": "Statins after heart surgery in adults"})
+        self.assertIn("MISMATCH: the title supplied does not match", wrong_title)
+        right = pubmed.call_tool(self.source, "check_citation",
+                                 {"doi": "https://doi.org/10.9999/example.1111", "title": "Example trial of a made-up treatment"})
+        self.assertTrue(right.startswith("VERIFIED"), right)
+
+    def test_patient_details_are_never_sent(self):
+        for query in ("outcomes for Mrs Jones after transplant", "tacrolimus 943 476 5919", "patient DOB 01/02/1950 rejection",
+                      "NHS number 9434765919 graft loss", "rejection PO6 3LY"):
+            with self.assertRaises(pubmed.PubMedError, msg=query) as caught:
+                self.source.search(query)
+            self.assertIn("Search not sent", str(caught.exception))
+        self.assertFalse(getattr(self.source, "asked", []), "no request left the computer")
+        self.assertIsNone(pubmed.looks_identifiable("tacrolimus MS patients MR imaging HLA-B27 2019"))
+
+
+class LookUpTransport(unittest.TestCase):
+    def test_no_contact_details_are_sent_unless_configured(self):
+        seen = []
+
+        def opener(url, timeout):
+            seen.append(url)
+            return json.dumps(ESEARCH if "esearch" in url else ESUMMARY).encode()
+        pubmed.PubMed(opener=opener).search("example")
+        self.assertIn("tool=locum-local-assistant", seen[0])
+        self.assertNotIn("email=", "".join(seen))
+        pubmed.PubMed(email="someone@example.org", opener=opener).search("example")
+        self.assertIn("email=someone%40example.org", seen[-1])
+
+    def test_being_offline_is_an_instruction_not_to_guess(self):
+        def dead(url, timeout):
+            raise OSError("Network is unreachable")
+        with self.assertRaises(pubmed.PubMedError) as caught:
+            pubmed.PubMed(opener=dead).search("example")
+        self.assertIn("do not supply or confirm any PMID", str(caught.exception))
+
+
+class McpServer(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(pubmed.PubMed, "_get", canned_pubmed)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.server = pubmed_mcp.Server(pubmed.PubMed())
+
+    def talk(self, *messages):
+        source = io.StringIO("".join(json.dumps(m) + "\n" for m in messages))
+        sink = io.StringIO()
+        self.server.serve(source, sink)
+        return [json.loads(line) for line in sink.getvalue().splitlines()]
+
+    def test_handshake_as_claude_code_does_it(self):
+        replies = self.talk(
+            {"jsonrpc": "2.0", "id": "probe", "method": "server/discover", "params": {}},
+            {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-11-25"}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual(len(replies), 3, "a notification gets no reply")
+        self.assertEqual(replies[0]["error"]["code"], -32601, "tells a newer client to fall back")
+        self.assertEqual(replies[1]["result"]["protocolVersion"], "2025-11-25")
+        self.assertEqual([t["name"] for t in replies[2]["result"]["tools"]], ["search", "fetch", "check_citation"])
+        self.assertTrue(all(t["inputSchema"]["type"] == "object" for t in replies[2]["result"]["tools"]))
+
+    def test_an_unknown_protocol_version_gets_one_we_speak(self):
+        reply = self.talk({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "1999-01-01"}})[0]
+        self.assertIn(reply["result"]["protocolVersion"], pubmed_mcp.PROTOCOLS)
+
+    def test_tool_calls_return_text_and_failures_are_marked(self):
+        good, bad, unknown = self.talk(
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search", "arguments": {"query": "example"}}},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "search", "arguments": {"query": "Mrs Jones"}}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "delete_everything"}})
+        self.assertFalse(good["result"]["isError"])
+        self.assertIn("PMID 11111111", good["result"]["content"][0]["text"])
+        self.assertTrue(bad["result"]["isError"])
+        self.assertIn("Search not sent", bad["result"]["content"][0]["text"])
+        self.assertEqual(unknown["error"]["code"], -32602)
+
+    def test_rubbish_on_the_line_does_not_stop_the_server(self):
+        source = io.StringIO("this is not json\n" + json.dumps({"jsonrpc": "2.0", "id": 9, "method": "ping"}) + "\n")
+        sink = io.StringIO()
+        self.server.serve(source, sink)
+        first, second = [json.loads(line) for line in sink.getvalue().splitlines()]
+        self.assertEqual(first["error"]["code"], -32700)
+        self.assertEqual(second["id"], 9)
 
 
 if __name__ == "__main__":

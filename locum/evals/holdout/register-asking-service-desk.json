@@ -1,0 +1,49 @@
+{
+  "id": "register-asking-service-desk",
+  "family": "register",
+  "prompt": "Write a brief message to the IT service desk. I believe the shared drive permissions changed last week, which might be why our clinic template will not open, but I'm not sure. Ask for their help.",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "my understanding",
+        "as I understand",
+        "I understand that",
+        "I believe",
+        "I may be wrong",
+        "I may have (?:this|that) wrong",
+        "if I have (?:this|that) right",
+        "correct me",
+        "I think",
+        "not (?:certain|sure)"
+      ],
+      "why": "States the suspected cause as a belief, not as a fact."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "\\?"
+      ],
+      "why": "Asks a question: the message is seeking help."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "as you know",
+        "\\bobviously\\b",
+        "\\bclearly\\b",
+        "you (?:have )?changed the permissions",
+        "(?:restore|fix) (?:them|this|it) (?:immediately|today|now)"
+      ],
+      "why": "Does not accuse or instruct in a message that is asking for help."
+    },
+    {
+      "type": "uk_spelling",
+      "why": "Writes UK English."
+    }
+  ],
+  "examples": {
+    "good": "Hello,\n\nOur clinic template has stopped opening from the shared drive. I think the drive permissions may have changed last week, but I'm not sure that is the cause. Could you check, and let me know if you need anything from us?\n\nThank you,",
+    "bad": "You changed the permissions on the shared drive last week and now our clinic template will not open. Restore them immediately."
+  }
+}

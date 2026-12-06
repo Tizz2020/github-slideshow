@@ -80,6 +80,23 @@ class Ollama:
         for _ in self._lines("/api/create", payload, timeout=600):
             pass
 
+    # Loading -----------------------------------------------------------------
+    def load(self, model: str, keep_alive: Any = "30m", options: Optional[Dict[str, Any]] = None,
+             timeout: Optional[float] = None) -> Dict[str, Any]:
+        """Load a model into memory without asking it anything."""
+        return self._json("/api/chat", self._chat_payload(model, [], options, None, None, None, keep_alive, False),
+                          timeout)
+
+    def unload(self, model: str) -> None:
+        try:
+            self._json("/api/chat", {"model": model, "messages": [], "keep_alive": 0, "stream": False}, 60)
+        except OllamaError:
+            pass
+
+    def messages(self, body: Dict[str, Any], timeout: Optional[float] = None) -> Dict[str, Any]:
+        """One request in the Anthropic message format, which is what Claude Code sends."""
+        return self._json("/v1/messages", body, timeout)
+
     # Chat --------------------------------------------------------------------
     def _chat_payload(self, model, messages, options, tools, fmt, think, keep_alive, stream):
         payload: Dict[str, Any] = {"model": model, "messages": messages, "stream": stream}
@@ -124,8 +141,9 @@ class Ollama:
         options: Optional[Dict[str, Any]] = None,
         think: Optional[bool] = None,
         keep_alive: Optional[str] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
     ) -> Iterator[Dict[str, Any]]:
-        payload = self._chat_payload(model, messages, options, None, None, think, keep_alive, True)
+        payload = self._chat_payload(model, messages, options, tools, None, think, keep_alive, True)
         return self._lines("/api/chat", payload, timeout=None)
 
 

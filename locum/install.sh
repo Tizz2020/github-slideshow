@@ -17,7 +17,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
     echo "With ${mem_gb} GB, choose a smaller base model: see 'Changing the base model' in README.md."
   fi
   if [ "$free_gb" -lt 25 ]; then
-    echo "WARNING: the base model is an 18 GB download and only ${free_gb} GB of disk is free."
+    echo "WARNING: the base model is a 17.7 GB download and only ${free_gb} GB of disk is free."
   fi
 else
   echo "Not macOS. The kit still works wherever Ollama runs; memory checks are skipped."
@@ -51,7 +51,7 @@ if ! curl -fsS -m 5 "${OLLAMA_HOST:-http://localhost:11434}/api/version" >/dev/n
 fi
 
 step "4/6 Base model"
-echo "The base model is an 18 GB download (Qwen 3.8 27B). It is fetched once and reused."
+echo "The base model is a 17.7 GB download (Qwen 3.8 27B). It is fetched once and reused."
 printf "Download it now if it is not already here? [y/N] "
 read -r answer
 case "$answer" in
@@ -71,10 +71,14 @@ step "6/6 Measuring speed and memory on this machine"
 
 cat <<'DONE'
 
-Ready. Three ways in:
-  Ollama app     choose the model "locum" for ordinary chat
+Ready. Do this once, so you know what to expect on this Mac (a few minutes):
+  ./locum bench  measures speed and how long Claude Code takes to start
+
+Three ways in:
+  ./locum chat   quick chat in the terminal, with PubMed look-ups
+  Ollama app     choose the model "locum" for ordinary chat in a window
   ./locum code   Claude Code's interface, driven by the local model
-  ./locum chat   plain chat in the terminal
+  ./locum warm   run this first to load the model, so the first reply is not delayed
 
 Then, when it gets something wrong:
   ./locum friction add "one sentence about the mistake"

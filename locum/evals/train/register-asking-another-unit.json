@@ -1,0 +1,48 @@
+{
+  "id": "register-asking-another-unit",
+  "family": "register",
+  "prompt": "Draft a short email to the coordinator team at another transplant centre. I think, but I'm not certain, that their unit accepts referrals for patients with a BMI up to 40. I want to ask how their pathway works.",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "my understanding",
+        "as I understand",
+        "I understand that",
+        "I believe",
+        "I may be wrong",
+        "I may have (?:this|that) wrong",
+        "if I have (?:this|that) right",
+        "correct me",
+        "I think",
+        "not (?:certain|sure)"
+      ],
+      "why": "States the uncertain point as an understanding, not as a fact."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "\\?"
+      ],
+      "why": "Asks a question: the message is seeking help."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "as you know",
+        "\\bobviously\\b",
+        "\\bclearly\\b",
+        "please (?:send|provide|confirm) .{0,40}by (?:monday|tuesday|wednesday|thursday|friday|tomorrow|close)"
+      ],
+      "why": "Does not assert or instruct in a message that is asking a favour."
+    },
+    {
+      "type": "uk_spelling",
+      "why": "Writes UK English."
+    }
+  ],
+  "examples": {
+    "good": "Dear colleagues,\n\nMy understanding is that your unit accepts referrals for patients with a BMI up to 40, though I may have this wrong. Could you tell me how your pathway works for these patients, and who is best to speak to?\n\nMany thanks,",
+    "bad": "Dear team,\n\nYour unit accepts referrals for patients with a BMI up to 40. Please send your pathway document by Friday.\n\nRegards,"
+  }
+}

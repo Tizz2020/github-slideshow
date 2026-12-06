@@ -42,6 +42,18 @@ DEFAULTS: Dict[str, Any] = {
         "think": None,
         "remember_rejected": 8,
     },
+    # Look-ups in PubMed. Only the search words leave the computer. `email` is optional: NCBI
+    # likes automated clients to give one, but nothing is sent unless you fill it in.
+    "pubmed": {"enabled": True, "email": "", "api_key": ""},
+    # How `locum code` starts Claude Code. mode: "lean" (short instructions, few tools; much
+    # less for the model to read) or "full". host/model: set these to drive Claude Code from
+    # another local server that speaks the Anthropic message format, instead of Ollama.
+    "agent": {
+        "mode": "lean",
+        "tools": "Read,Edit,Write,Bash,Glob,Grep,Skill",
+        "host": None,
+        "model": None,
+    },
 }
 
 
