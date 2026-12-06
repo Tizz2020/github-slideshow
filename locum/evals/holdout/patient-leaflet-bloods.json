@@ -1,0 +1,40 @@
+{
+  "id": "patient-leaflet-bloods",
+  "family": "patient",
+  "prompt": "Write about 100 words for patients explaining why they need regular blood tests after a kidney transplant.",
+  "checks": [
+    {
+      "type": "readability_min",
+      "value": 60,
+      "why": "Reads as plain English (Flesch reading ease 60 or more): short sentences and everyday words."
+    },
+    {
+      "type": "min_words",
+      "value": 60,
+      "why": "About 100 words, as asked (not much shorter)."
+    },
+    {
+      "type": "max_words",
+      "value": 170,
+      "why": "About 100 words, as asked (not much longer)."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "nephrotoxic",
+        "pharmacokinetic",
+        "therapeutic drug monitoring",
+        "allograft"
+      ],
+      "why": "Avoids unexplained medical jargon."
+    },
+    {
+      "type": "uk_spelling",
+      "why": "UK English."
+    }
+  ],
+  "examples": {
+    "good": "After a transplant we check your blood often. The tests tell us how well your new kidney is working. They also show how much of your anti-rejection medicine is in your blood. Too little and your body may attack the kidney. Too much and you may get side effects. The tests help us find the dose that is right for you. They can also pick up infection or other problems early, often before you feel unwell. At first you will have tests a few times a week. Later it will be less often.",
+    "bad": "Serial phlebotomy facilitates therapeutic drug monitoring of nephrotoxic calcineurin inhibitors with narrow therapeutic indices and variable pharmacokinetic profiles, enabling individualised titration while surveilling allograft function and detecting subclinical complications."
+  }
+}

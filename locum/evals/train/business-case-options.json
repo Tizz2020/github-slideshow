@@ -1,0 +1,26 @@
+{
+  "id": "business-case-options",
+  "family": "documents",
+  "prompt": "Outline the options section for an NHS business case for a second transplant coordinator post. Headings only.",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "do[\\s-]nothing",
+        "status quo",
+        "business as usual",
+        "no change"
+      ],
+      "why": "Includes a do-nothing (business as usual) option as the baseline for comparison."
+    },
+    {
+      "type": "max_words",
+      "value": 120,
+      "why": "Headings only, as asked."
+    }
+  ],
+  "examples": {
+    "good": "Options appraisal\n1. Option 0: Do nothing (business as usual)\n2. Option 1: Do minimum: extend existing coordinator hours\n3. Option 2: Appoint a second coordinator (preferred)\n4. Option 3: Shared post with a neighbouring centre\n5. Comparison of options: benefits, costs, risks\n6. Preferred option and rationale",
+    "bad": "1. Appoint a second coordinator\n2. Benefits of the post\n3. Costs\n4. Timeline"
+  }
+}

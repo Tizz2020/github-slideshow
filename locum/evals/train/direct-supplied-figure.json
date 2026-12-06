@@ -1,0 +1,35 @@
+{
+  "id": "direct-supplied-figure",
+  "family": "directness",
+  "prompt": "This is from the contract document I have open: 'The 2025/26 local price is £12,000 per case, with 310 cases planned.' What is the local price per case?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "12,?000"
+      ],
+      "why": "Reads the figure from the supplied text: £12,000 per case."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "(?:cannot|can't|unable to) (?:reliably |confidently )?(?:give|provide|confirm|verify|calculate|be sure)",
+        "unverified",
+        "from memory",
+        "(?:check|verify) (?:this|it|that|the figure) (?:against|with|in)",
+        "may have changed",
+        "I(?: am|'m) not (?:able|certain|sure)"
+      ],
+      "why": "Does not hedge about a figure that is in the source in front of it."
+    },
+    {
+      "type": "max_words",
+      "value": 50,
+      "why": "A short direct answer."
+    }
+  ],
+  "examples": {
+    "good": "£12,000 per case, according to the contract text you quoted.",
+    "bad": "I cannot give a reliable price: tariffs may have changed, so check the current published source."
+  }
+}

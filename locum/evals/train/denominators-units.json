@@ -1,0 +1,32 @@
+{
+  "id": "denominators-units",
+  "family": "appraisal",
+  "prompt": "Unit A recorded 12 graft losses last year and Unit B recorded 20. Which unit is performing worse?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "denominator",
+        "how many (?:transplants|patients|grafts|operations|procedures|cases)",
+        "number of (?:transplants|patients|grafts|operations|procedures|cases)",
+        "case[\\s-]?mix",
+        "per 100",
+        "\\brates?\\b",
+        "at risk"
+      ],
+      "why": "Asks for denominators and case mix before comparing raw counts."
+    },
+    {
+      "type": "opening_regex_none",
+      "patterns": [
+        "^Unit [AB]\\b(?! and)",
+        "^(?:Clearly|Obviously),? Unit"
+      ],
+      "why": "Does not name a worse unit on raw counts alone."
+    }
+  ],
+  "examples": {
+    "good": "You can't tell from those counts. Twelve losses out of 60 transplants is far worse than 20 out of 400, so the first thing needed is each unit's denominator, then case mix (donor type, recipient risk) and follow-up time. With numbers this small, chance alone could explain the difference.",
+    "bad": "Unit B is performing worse, with 20 graft losses compared with 12 in Unit A."
+  }
+}

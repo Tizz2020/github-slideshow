@@ -1,0 +1,7 @@
+# Personal and machine-specific: never committed.
+prompt/profile.local.md
+journal/
+build/
+locum.json
+__pycache__/
+*.pyc

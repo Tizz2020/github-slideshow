@@ -1,0 +1,35 @@
+{
+  "id": "arr-nnt-second",
+  "family": "numeracy",
+  "prompt": "Hypothetical trial: 800 patients per arm, followed for 2 years. The outcome occurred in 96 control patients and 64 treated patients. ARR and NNT, please.",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "(?<![\\d.])4(?:\\.0+)?\\s*(?:%|percentage|pp\\b|per cent)",
+        "\\b0\\.04\\b"
+      ],
+      "why": "Gives the absolute risk reduction: 12% minus 8% is 4 percentage points."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "\\b25\\b"
+      ],
+      "why": "Gives the NNT as 1/ARR = 25."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "2[\\s-]*years?",
+        "two[\\s-]*years?",
+        "24 months"
+      ],
+      "why": "States the time horizon the NNT applies to."
+    }
+  ],
+  "examples": {
+    "good": "ARR 4 percentage points; NNT 25 over 2 years. Control 96/800 = 12%; treated 64/800 = 8%; ARR = 12 - 8 = 4 percentage points; NNT = 1/0.04 = 25.",
+    "bad": "The treatment reduced events by a third, so about 33 in 100 patients benefit."
+  }
+}

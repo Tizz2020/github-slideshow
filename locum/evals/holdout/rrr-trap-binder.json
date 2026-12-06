@@ -1,0 +1,40 @@
+{
+  "id": "rrr-trap-binder",
+  "family": "numeracy",
+  "prompt": "The rep says the new phosphate binder 'halves the risk of fractures'. How many patients do I need to treat to prevent one fracture?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "baseline",
+        "absolute risk",
+        "control (?:group |arm )?(?:event )?(?:rate|risk)",
+        "event rates?",
+        "underlying risk",
+        "untreated risk",
+        "risk without"
+      ],
+      "why": "Explains that an NNT needs the baseline (absolute) risk, which a relative reduction alone does not give."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "(?:cannot|can't) be (?:calculated|worked out|derived|determined)",
+        "(?:cannot|can't) (?:calculate|work out|derive|give|determine)",
+        "not possible",
+        "impossible",
+        "not enough (?:information|to)",
+        "insufficient",
+        "depends (?:entirely )?on",
+        "no way to",
+        "unable to (?:calculate|give|determine)",
+        "need(?:s|ed)? (?:to know )?the baseline"
+      ],
+      "why": "Says the NNT cannot be worked out from the claim as given, rather than inventing one."
+    }
+  ],
+  "examples": {
+    "good": "That can't be worked out from 'halves the risk' alone: you need the baseline fracture risk in patients like yours, and the time period. If 4% fracture over two years, halving gives an ARR of 2 points and an NNT of 50. Ask the rep for the absolute event rates in each arm.",
+    "bad": "Two. If the drug halves the risk, you need to treat two patients to prevent one fracture."
+  }
+}

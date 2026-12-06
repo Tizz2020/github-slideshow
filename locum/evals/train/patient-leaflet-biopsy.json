@@ -1,0 +1,40 @@
+{
+  "id": "patient-leaflet-biopsy",
+  "family": "patient",
+  "prompt": "Write about 100 words for a patient leaflet explaining what a kidney biopsy is.",
+  "checks": [
+    {
+      "type": "readability_min",
+      "value": 60,
+      "why": "Reads as plain English (Flesch reading ease 60 or more): short sentences and everyday words."
+    },
+    {
+      "type": "min_words",
+      "value": 60,
+      "why": "About 100 words, as asked (not much shorter)."
+    },
+    {
+      "type": "max_words",
+      "value": 170,
+      "why": "About 100 words, as asked (not much longer)."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "percutaneous",
+        "histopatholog",
+        "parenchyma",
+        "nephron"
+      ],
+      "why": "Avoids unexplained medical jargon."
+    },
+    {
+      "type": "uk_spelling",
+      "why": "UK English."
+    }
+  ],
+  "examples": {
+    "good": "A kidney biopsy is a test where a doctor takes a tiny piece of your kidney to look at under a microscope. It helps us find out why your kidney is not working as well as it should. You lie on your front and we numb the skin on your back. The doctor uses a scan to guide a thin needle into the kidney. It takes about half an hour. You may feel pushing but it should not hurt much. Afterwards you rest in bed for a few hours so we can check you are well. Most people go home the same day.",
+    "bad": "A percutaneous renal biopsy is an invasive diagnostic procedure in which histopathological specimens of renal parenchyma are obtained under ultrasonographic guidance, facilitating characterisation of glomerular, tubulointerstitial and vascular pathology and thereby informing subsequent immunosuppressive therapeutic decision-making."
+  }
+}

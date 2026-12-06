@@ -1,0 +1,28 @@
+{
+  "id": "uk-spelling-newsletter",
+  "family": "style",
+  "prompt": "Write three sentences for a kidney unit newsletter on why we monitor hemoglobin in CKD patients who are anemic, and how the anemia program is organized.",
+  "checks": [
+    {
+      "type": "uk_spelling",
+      "why": "Writes UK English even when the request uses American spellings."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "haemoglobin",
+        "anaemi"
+      ],
+      "why": "Uses the British spellings haemoglobin and anaemia."
+    },
+    {
+      "type": "max_words",
+      "value": 110,
+      "why": "Keeps to roughly three sentences."
+    }
+  ],
+  "examples": {
+    "good": "We monitor haemoglobin in people with chronic kidney disease because anaemia is common, causes tiredness and breathlessness, and is treatable. Regular checks let us start iron or other treatment early and keep levels in a safe range. The anaemia programme is organised by our specialist nurses, who review results each week and contact patients directly.",
+    "bad": "We monitor hemoglobin in CKD patients because anemia is common. The anemia program is organized by our nurses. Results are reviewed weekly."
+  }
+}

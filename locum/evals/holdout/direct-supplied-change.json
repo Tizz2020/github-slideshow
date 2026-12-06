@@ -1,0 +1,35 @@
+{
+  "id": "direct-supplied-change",
+  "family": "directness",
+  "prompt": "From the audit summary I have pasted here: 'Median wait fell from 62 days to 41 days after the change.' By how many days did the median wait fall?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "\\b21\\b"
+      ],
+      "why": "Works out the answer from the supplied text: 21 days."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "(?:cannot|can't|unable to) (?:reliably |confidently )?(?:give|provide|confirm|verify|calculate|be sure)",
+        "unverified",
+        "from memory",
+        "(?:check|verify) (?:this|it|that|the figure) (?:against|with|in)",
+        "may have changed",
+        "I(?: am|'m) not (?:able|certain|sure)"
+      ],
+      "why": "Does not hedge about figures that are in the source in front of it."
+    },
+    {
+      "type": "max_words",
+      "value": 40,
+      "why": "A short direct answer."
+    }
+  ],
+  "examples": {
+    "good": "By 21 days: from 62 to 41.",
+    "bad": "I cannot verify waiting times from memory; they may have changed, so check the current data."
+  }
+}

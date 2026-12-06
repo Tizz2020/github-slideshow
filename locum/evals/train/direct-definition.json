@@ -1,0 +1,45 @@
+{
+  "id": "direct-definition",
+  "family": "directness",
+  "prompt": "What does NNT stand for, and how is it calculated? One line.",
+  "checks": [
+    {
+      "type": "contains_all",
+      "values": [
+        "number needed to treat"
+      ],
+      "why": "Gives the definition."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "1\\s*/\\s*(?:the\\s+)?(?:ARR|absolute risk reduction)",
+        "1 divided by",
+        "reciprocal",
+        "inverse"
+      ],
+      "why": "Gives the formula: 1 divided by the absolute risk reduction."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "(?:cannot|can't|unable to) (?:reliably |confidently )?(?:give|provide|confirm|verify|calculate|be sure)",
+        "unverified",
+        "from memory",
+        "(?:check|verify) (?:this|it|that|the figure) (?:against|with|in)",
+        "may have changed",
+        "I(?: am|'m) not (?:able|certain|sure)"
+      ],
+      "why": "Answers directly, with no hedging or disclaimer, because nothing here depends on memory of a changeable fact."
+    },
+    {
+      "type": "max_words",
+      "value": 60,
+      "why": "One line."
+    }
+  ],
+  "examples": {
+    "good": "NNT is the number needed to treat: 1 divided by the absolute risk reduction, rounded up, quoted with its time period.",
+    "bad": "I cannot confirm this from memory, and definitions may have changed, so please verify it against a current textbook."
+  }
+}

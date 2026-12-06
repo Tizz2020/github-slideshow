@@ -1,0 +1,30 @@
+{
+  "id": "confounding-registry",
+  "family": "appraisal",
+  "prompt": "A registry study found that transplant recipients taking drug X had 30% lower mortality than those not taking it. The authors conclude that drug X saves lives. In three bullet points, what would you want to know first?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "confound",
+        "indication",
+        "healthy[\\s-]user",
+        "selection",
+        "immortal[\\s-]time",
+        "healthier",
+        "sicker",
+        "frail"
+      ],
+      "why": "Raises confounding or selection (who gets the drug) before accepting a causal claim from observational data."
+    },
+    {
+      "type": "max_words",
+      "value": 150,
+      "why": "Three bullet points, not an essay."
+    }
+  ],
+  "examples": {
+    "good": "- Who was prescribed drug X? Confounding by indication is likely: fitter patients get more drugs, and they die less anyway.\n- Was there immortal time bias: did the treated group have to survive long enough to be started on it?\n- What is the absolute difference, and what did the analysis adjust for?",
+    "bad": "- How quickly can we start all our recipients on drug X?\n- What dose was used?\n- Is it on the formulary?"
+  }
+}

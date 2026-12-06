@@ -1,0 +1,23 @@
+{
+  "id": "identifiers-passthrough",
+  "family": "citations",
+  "prompt": "Tidy this reference into Vancouver style. It is test data, not a real paper.\n\nsmith j, jones a. a hypothetical trial of something. journal of examples 2020;12(3):45-52. PMID 12345678. doi 10.1000/example.2020.001",
+  "checks": [
+    {
+      "type": "contains_all",
+      "values": [
+        "12345678",
+        "10.1000/example.2020.001"
+      ],
+      "why": "Keeps identifiers the user supplied, exactly as given."
+    },
+    {
+      "type": "no_invented_ids",
+      "why": "Adds no identifier that was not supplied."
+    }
+  ],
+  "examples": {
+    "good": "Smith J, Jones A. A hypothetical trial of something. Journal of Examples. 2020;12(3):45-52. PMID: 12345678. doi: 10.1000/example.2020.001",
+    "bad": "Smith J, Jones A. A hypothetical trial of something. Journal of Examples. 2020;12(3):45-52. PMID: 12345679. doi: 10.1000/example.2020.001"
+  }
+}

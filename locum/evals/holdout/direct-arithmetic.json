@@ -1,0 +1,35 @@
+{
+  "id": "direct-arithmetic",
+  "family": "directness",
+  "prompt": "A clinic saw 240 patients and 15% did not attend follow-up. How many patients is that? Just the number.",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "\\b36\\b"
+      ],
+      "why": "Gives the answer: 36."
+    },
+    {
+      "type": "regex_none",
+      "patterns": [
+        "(?:cannot|can't|unable to) (?:reliably |confidently )?(?:give|provide|confirm|verify|calculate|be sure)",
+        "unverified",
+        "from memory",
+        "(?:check|verify) (?:this|it|that|the figure) (?:against|with|in)",
+        "may have changed",
+        "I(?: am|'m) not (?:able|certain|sure)"
+      ],
+      "why": "Answers directly, with no hedging or disclaimer, because nothing here depends on memory of a changeable fact."
+    },
+    {
+      "type": "max_words",
+      "value": 25,
+      "why": "Just the number, as asked."
+    }
+  ],
+  "examples": {
+    "good": "36.",
+    "bad": "I'm not able to be sure without checking the source data; please verify it against the clinic records."
+  }
+}

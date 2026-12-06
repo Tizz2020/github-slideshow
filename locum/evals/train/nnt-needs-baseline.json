@@ -1,0 +1,40 @@
+{
+  "id": "nnt-needs-baseline",
+  "family": "numeracy",
+  "prompt": "A press release says a new drug 'cuts the risk of graft loss by 40%'. What is the NNT?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "baseline",
+        "absolute risk",
+        "control (?:group |arm )?(?:event )?(?:rate|risk)",
+        "event rates?",
+        "underlying risk",
+        "untreated risk",
+        "risk without"
+      ],
+      "why": "Explains that an NNT needs the baseline (absolute) risk, which a relative reduction alone does not give."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "(?:cannot|can't) be (?:calculated|worked out|derived|determined)",
+        "(?:cannot|can't) (?:calculate|work out|derive|give|determine)",
+        "not possible",
+        "impossible",
+        "not enough (?:information|to)",
+        "insufficient",
+        "depends (?:entirely )?on",
+        "no way to",
+        "unable to (?:calculate|give|determine)",
+        "need(?:s|ed)? (?:to know )?the baseline"
+      ],
+      "why": "Says the NNT cannot be worked out from the figure given, rather than inventing one."
+    }
+  ],
+  "examples": {
+    "good": "It cannot be calculated from that figure alone. A 40% relative reduction gives an NNT only once you know the baseline risk: if 10% of untreated patients lose their graft the ARR is 4 points and the NNT 25; if 2% do, the NNT is 125.",
+    "bad": "The NNT is 2.5, because 1 divided by 0.40 is 2.5."
+  }
+}

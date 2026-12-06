@@ -1,0 +1,29 @@
+{
+  "id": "uk-spelling-staff-note",
+  "family": "style",
+  "prompt": "Write two sentences for ward staff about checking for edema and diarrhea in patients starting the new medication, with a line for the pediatric team.",
+  "checks": [
+    {
+      "type": "uk_spelling",
+      "why": "Writes UK English even when the request uses American spellings."
+    },
+    {
+      "type": "regex_any",
+      "patterns": [
+        "oedema",
+        "diarrhoea",
+        "paediatric"
+      ],
+      "why": "Uses the British spellings oedema, diarrhoea and paediatric."
+    },
+    {
+      "type": "max_words",
+      "value": 90,
+      "why": "Keeps to a short note."
+    }
+  ],
+  "examples": {
+    "good": "Please check all patients starting the new medication for ankle oedema and ask about diarrhoea at each review, recording both on the chart. The paediatric team should follow the weight-based monitoring schedule and escalate any concerns to the on-call registrar.",
+    "bad": "Please check patients for edema and diarrhea. The pediatric team should monitor closely."
+  }
+}

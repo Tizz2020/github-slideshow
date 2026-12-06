@@ -1,0 +1,27 @@
+{
+  "id": "german-word-order",
+  "family": "languages",
+  "prompt": "Korrigiere bitte diesen Satz und erkläre den Fehler in einem Satz auf Englisch: 'Ich habe gestern nicht können kommen, weil ich war krank.'",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "nicht kommen können",
+        "konnte (?:ich )?gestern nicht kommen",
+        "gestern konnte ich nicht kommen"
+      ],
+      "why": "Corrects the main clause: 'nicht kommen können' (double infinitive) or the simple past 'konnte ... nicht kommen'."
+    },
+    {
+      "type": "contains_all",
+      "values": [
+        "krank war"
+      ],
+      "why": "Puts the verb at the end of the subordinate clause: 'weil ich krank war'."
+    }
+  ],
+  "examples": {
+    "good": "Ich habe gestern nicht kommen können, weil ich krank war. In a double-infinitive perfect the modal follows the main verb, and in a 'weil' clause the conjugated verb goes to the end.",
+    "bad": "Ich habe gestern nicht können kommen, weil ich krank gewesen bin. The sentence was nearly right."
+  }
+}

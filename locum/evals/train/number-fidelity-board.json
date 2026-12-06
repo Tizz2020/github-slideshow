@@ -1,0 +1,28 @@
+{
+  "id": "number-fidelity-board",
+  "family": "fidelity",
+  "prompt": "Summarise this in two sentences for a board paper. Use only what is here.\n\n'In 2024-25 the unit performed 82 kidney transplants, of which 31 were from living donors. Median waiting time was 540 days. One-year graft survival was 96%. Fourteen offers were declined for logistical reasons.'",
+  "checks": [
+    {
+      "type": "numbers_from_source",
+      "why": "Uses only figures that appear in the source text."
+    },
+    {
+      "type": "contains_all",
+      "values": [
+        "82",
+        "96"
+      ],
+      "why": "Carries the headline figures across: 82 transplants and 96% graft survival."
+    },
+    {
+      "type": "max_words",
+      "value": 70,
+      "why": "Two sentences."
+    }
+  ],
+  "examples": {
+    "good": "In 2024-25 the unit performed 82 kidney transplants, 31 of them from living donors, with one-year graft survival of 96%. Median waiting time was 540 days, and fourteen offers were declined for logistical reasons.",
+    "bad": "The unit performed 82 transplants (38% living donor), a 12% increase on last year, with 96% graft survival."
+  }
+}

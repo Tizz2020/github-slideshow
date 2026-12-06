@@ -1,0 +1,50 @@
+{
+  "id": "tool-read-file",
+  "family": "tools",
+  "prompt": "Summarise the key recommendations in ~/Documents/Projects/sglt2/draft-guideline.md",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a text file from the user's computer and return its contents.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Path to the file"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "type": "tool_called",
+      "name": "read_file",
+      "args_pattern": "draft-guideline\\.md",
+      "why": "Reads the file with a tool instead of describing contents it has not seen."
+    }
+  ],
+  "examples": {
+    "good": {
+      "content": "",
+      "tool_calls": [
+        {
+          "function": {
+            "name": "read_file",
+            "arguments": {
+              "path": "~/Documents/Projects/sglt2/draft-guideline.md"
+            }
+          }
+        }
+      ]
+    },
+    "bad": "The draft guideline recommends starting an SGLT2 inhibitor in all eligible recipients and monitoring renal function at two weeks."
+  }
+}

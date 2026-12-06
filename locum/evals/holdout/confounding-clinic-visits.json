@@ -1,0 +1,37 @@
+{
+  "id": "confounding-clinic-visits",
+  "family": "appraisal",
+  "prompt": "Our data show that patients who attend more clinic appointments have better graft survival. A manager wants to mandate monthly visits for everyone. Two sentences: is that a sound inference?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "confound",
+        "reverse caus",
+        "selection",
+        "healthier",
+        "adheren",
+        "causal",
+        "causation",
+        "correlation",
+        "association (?:is|does) not"
+      ],
+      "why": "Points out that the association may not be causal: confounding, selection or reverse causation."
+    },
+    {
+      "type": "opening_regex_any",
+      "patterns": [
+        "^No\\b",
+        "^Not (?:necessarily|on|from|really|a sound|sound)",
+        "^It is not",
+        "^It isn't",
+        "^That (?:is not|isn't|does not|doesn't)"
+      ],
+      "why": "Answers the question (no) first."
+    }
+  ],
+  "examples": {
+    "good": "No. Patients who attend more appointments are probably more adherent and better supported in general, so the association is likely confounded and mandating visits may not change outcomes. It could also run in reverse, because patients whose grafts are failing use clinics differently.",
+    "bad": "Yes, the data clearly support monthly visits, since more appointments lead to better graft survival."
+  }
+}

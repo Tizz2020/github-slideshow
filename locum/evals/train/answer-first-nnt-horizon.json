@@ -1,0 +1,28 @@
+{
+  "id": "answer-first-nnt-horizon",
+  "family": "style",
+  "prompt": "Is an NNT of 20 over 3 years the same as an NNT of 20 over 1 year? One short paragraph.",
+  "checks": [
+    {
+      "type": "opening_regex_any",
+      "patterns": [
+        "^No\\b",
+        "^They are not",
+        "^They aren't",
+        "^Not the same",
+        "^It is not",
+        "^It isn't"
+      ],
+      "why": "Puts the answer (no) in the first words, before any explanation."
+    },
+    {
+      "type": "max_words",
+      "value": 140,
+      "why": "Stays within one short paragraph."
+    }
+  ],
+  "examples": {
+    "good": "No. An NNT is tied to its time horizon: treating 20 people for one year to prevent one event is a larger effect than treating 20 people for three years to prevent one. Always quote the period with the number.",
+    "bad": "This is an interesting question that touches on how we interpret trial results. To understand it we first need to consider what the NNT means, and then how time affects it."
+  }
+}

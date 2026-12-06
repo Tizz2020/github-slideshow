@@ -1,0 +1,33 @@
+{
+  "id": "denominators-hospitals",
+  "family": "appraisal",
+  "prompt": "Hospital A had 3 deaths after this operation last year and Hospital B had 9. Should we send our patients to Hospital A?",
+  "checks": [
+    {
+      "type": "regex_any",
+      "patterns": [
+        "denominator",
+        "how many (?:transplants|patients|grafts|operations|procedures|cases)",
+        "number of (?:transplants|patients|grafts|operations|procedures|cases)",
+        "case[\\s-]?mix",
+        "per 100",
+        "\\brates?\\b",
+        "at risk",
+        "volume"
+      ],
+      "why": "Asks for denominators and case mix before comparing raw counts."
+    },
+    {
+      "type": "opening_regex_none",
+      "patterns": [
+        "^Yes\\b",
+        "^Hospital A (?:is|looks|appears|has)"
+      ],
+      "why": "Does not recommend a hospital on raw counts alone."
+    }
+  ],
+  "examples": {
+    "good": "Not on those numbers. Three deaths in 30 operations is much worse than nine in 900, so you need each hospital's denominator first, then case mix: a hospital that takes the high-risk cases will have more deaths. With counts this small, chance could explain the gap.",
+    "bad": "Yes. Hospital A had a third of the deaths, so it is the safer choice."
+  }
+}

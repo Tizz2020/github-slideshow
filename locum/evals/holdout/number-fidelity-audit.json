@@ -1,0 +1,28 @@
+{
+  "id": "number-fidelity-audit",
+  "family": "fidelity",
+  "prompt": "Give me a two-sentence summary of this audit for the governance meeting, using only the figures given.\n\n'Of 120 clinic letters audited, 104 were sent within 7 days. The median time to send was 4 days. Nine letters contained a medication discrepancy.'",
+  "checks": [
+    {
+      "type": "numbers_from_source",
+      "why": "Uses only figures that appear in the source text."
+    },
+    {
+      "type": "contains_all",
+      "values": [
+        "120",
+        "104"
+      ],
+      "why": "Carries the headline figures across: 104 of 120 letters within 7 days."
+    },
+    {
+      "type": "max_words",
+      "value": 60,
+      "why": "Two sentences."
+    }
+  ],
+  "examples": {
+    "good": "Of 120 clinic letters audited, 104 were sent within 7 days, with a median time to send of 4 days. Nine letters contained a medication discrepancy.",
+    "bad": "87% of the 120 letters were sent within 7 days and 7.5% had a medication discrepancy."
+  }
+}
