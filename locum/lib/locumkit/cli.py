@@ -364,6 +364,9 @@ CLAUDE DESKTOP APP: this folder is NOT enough on its own.
   (Developer > Configure Third-Party Inference). README.md, "In the Claude desktop app",
   has the steps and what you give up while it is switched.
 
+NOTE: unlike `./locum code`, a session started in this folder uses your normal Claude Code
+profile (it is added to that profile's trusted folders, and its history is kept there).
+
 CHECK before you rely on any session being local: quit Ollama and send a message.
 It must fail. If you get an answer, that session is NOT running on this computer.
 

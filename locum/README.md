@@ -4,7 +4,9 @@ A local assistant for a 48 GB Apple Silicon Mac, built on Ollama. It runs an ope
 
 A locum stands in when the regular doctor is away. This one stands in for a cloud model when you are offline or the work has to stay on your machine. It is competent and careful, and it is not the regular consultant: see [how it compares](docs/2026-12-06_model-comparison_v2.md).
 
-Version 0.2.1, 6 December 2026. Standard-library Python only; nothing to install besides Ollama.
+Version 0.2.2, 6 December 2026. Standard-library Python only; nothing to install besides Ollama.
+
+**Keeping it only as a backup for when the internet is down?** Read [IF-OFFLINE.md](IF-OFFLINE.md) instead of this page. It is one screen long.
 
 ## What you get
 
@@ -104,7 +106,7 @@ That leaves two options.
 
 What I do not know about option 2: whether Ollama accepts everything the desktop app sends, whether the app makes background requests for models Ollama does not have, and how the app behaves offline in this state. Treat the first attempt as an experiment on a day when you do not need the app for anything else.
 
-The workspace folder also works without the desktop app: `cd ~/Documents/Projects/locum-work && claude` in Terminal starts a local session with no further set-up. That was tested here with Claude Code 2.1.337. As a second line of defence, the folder's rules tell any cloud model that finds itself there to open with a warning that the session is not local.
+The workspace folder also works without the desktop app: `cd ~/Documents/Projects/locum-work && claude` in Terminal starts a local session with no further set-up. That was tested here with Claude Code 2.1.337. Unlike `./locum code`, a session started this way uses your normal Claude Code profile: it adds the folder to that profile's trusted folders and keeps its history there. If you want your normal set-up left exactly as it is, use `./locum code` and do not make a workspace. As a second line of defence, the folder's rules tell any cloud model that finds itself there to open with a warning that the session is not local.
 
 ## Look-ups in PubMed
 
@@ -235,6 +237,7 @@ Not tested, because the build environment has no Mac and cannot run Ollama:
 
 ```
 locum                 the command
+IF-OFFLINE.md         one page: how to start it when the internet is down
 install.sh            first-time set-up on a Mac
 prompt/               constitution.md (fixed rules), lessons.json (earned), profile.example.md
 evals/train/          tests the proposer learns from
